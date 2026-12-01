@@ -110,8 +110,6 @@ export class OrderService {
   }
 
   async handleNuvemshopWebhook(data: NuvemshopOrderData): Promise<EnrichedOrder> {
-    console.log(`Processing webhook for Nuvemshop order ID: ${data.id}`);
-
     const updatedOrder = await this.upsertOrderFromNuvemshop(data);
 
     // After the order is updated, notify all connected clients
@@ -143,7 +141,8 @@ export class OrderService {
         date: order.created_at,
       });
     } catch (error) {
-      console.error("Failed to upsert customer:", error);
+      // Message only: database error details can include the customer's e-mail.
+      console.error("Failed to upsert customer:", error instanceof Error ? error.message : error);
     }
 
     return enrichOrder(order);

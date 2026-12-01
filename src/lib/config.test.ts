@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert";
-import { isProduction, assertSecureConfig, parseAllowedOrigins, clampLimit, clampPage, resolveRateLimit } from "./config.js";
+import { isProduction, assertSecureConfig, parseAllowedOrigins, clampLimit, clampPage, resolveRateLimit, pathOnly, resolveLoggerOptions, serializeRequest, serializeError } from "./config.js";
 
 const PROD_SECRETS = {
   NODE_ENV: "production",
@@ -84,5 +84,46 @@ describe("config helpers", () => {
       { max: 50, timeWindow: "30 seconds" }
     );
     assert.deepStrictEqual(resolveRateLimit({ RATE_LIMIT_MAX: "abc" }).max, 300);
+  });
+
+  it("drops the query string from logged paths (searches carry names and e-mails)", () => {
+    assert.strictEqual(pathOnly("/api/customers?search=maria%40mail.com&page=2"), "/api/customers");
+    assert.strictEqual(pathOnly("/api/orders"), "/api/orders");
+    assert.strictEqual(pathOnly(undefined), "");
+  });
+
+  it("logs requests with method and path only: no query, IP or headers", () => {
+    const request = {
+      method: "GET",
+      url: "/api/customers?search=maria",
+      ip: "203.0.113.7",
+      headers: { cookie: "aurasync_token=secret", authorization: "Bearer secret" },
+    };
+    assert.deepStrictEqual(serializeRequest(request), { method: "GET", url: "/api/customers" });
+    assert.strictEqual(resolveLoggerOptions({}).serializers?.req, serializeRequest);
+  });
+
+  it("logs errors without request config (an axios error carries the Nuvemshop token in its headers)", () => {
+    const httpError = Object.assign(new Error("Request failed with status code 401"), {
+      code: "ERR_BAD_REQUEST",
+      config: { headers: { Authentication: "bearer store-token" } },
+      response: { status: 401, data: { description: "store details" } },
+    });
+    const wrapped = Object.assign(new Error("Failed to integrate orders with Nuvemshop", { cause: httpError }), { statusCode: 502 });
+
+    const logged = serializeError(wrapped);
+    assert.strictEqual(resolveLoggerOptions({}).serializers?.err, serializeError);
+    const text = JSON.stringify(logged);
+    assert.ok(!text.includes("store-token"), text);
+    assert.ok(!text.includes("store details"), text);
+    assert.strictEqual(logged.message, "Failed to integrate orders with Nuvemshop");
+    assert.strictEqual(logged.statusCode, 502);
+    assert.strictEqual(logged.cause?.message, "Request failed with status code 401");
+    assert.strictEqual(logged.cause?.status, 401);
+  });
+
+  it("reads the log level from LOG_LEVEL, info by default", () => {
+    assert.strictEqual(resolveLoggerOptions({}).level, "info");
+    assert.strictEqual(resolveLoggerOptions({ LOG_LEVEL: "warn" }).level, "warn");
   });
 });

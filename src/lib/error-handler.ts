@@ -1,6 +1,7 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import { AppError } from './errors.js';
+import { pathOnly } from './config.js';
 
 interface ValidationIssue {
   instancePath?: string;
@@ -51,6 +52,6 @@ export function errorHandler(error: FastifyError, request: FastifyRequest, reply
     return reply.code(status).send({ error: error.message });
   }
 
-  request.log.error({ err: error, url: request.url }, 'Unhandled error');
+  request.log.error({ err: error, path: pathOnly(request.url) }, 'Unhandled error');
   return reply.code(500).send({ error: 'Internal server error' });
 }
