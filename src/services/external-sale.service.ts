@@ -109,7 +109,8 @@ export class ExternalSaleService {
         date: orderResponse.created_at,
       });
     } catch (error) {
-      console.error("Failed to upsert customer:", error);
+      // Message only: database error details can include the customer's e-mail.
+      console.error("Failed to upsert customer:", error instanceof Error ? error.message : error);
     }
 
     websocketManager.broadcast({

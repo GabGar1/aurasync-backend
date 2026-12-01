@@ -103,8 +103,6 @@ export class ProductService {
   }
 
   async handleNuvemshopWebhook(data: NuvemshopProductData): Promise<ProductWithVariants> {
-    console.log(`Processing webhook for Nuvemshop product ID: ${data.id}`);
-
     const updatedProduct = await productRepository.upsertProductFromNuvemshop(data);
 
     // After the product is updated, notify all connected clients

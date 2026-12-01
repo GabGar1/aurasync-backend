@@ -1,4 +1,6 @@
-const DEV_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:8080'];
+import type { FastifyLoggerOptions } from 'fastify';
+
+const DEV_ORIGINS =['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:8080'];
 
 const DEFAULT_RATE_LIMIT_MAX = 300;
 const DEFAULT_RATE_LIMIT_WINDOW = '1 minute';
@@ -38,6 +40,49 @@ export function resolveTrustProxy(env: NodeJS.ProcessEnv): boolean {
 
 export function shouldExposeDocs(env: NodeJS.ProcessEnv): boolean {
   return !isProduction(env);
+}
+
+/** Request path without the query string: searches carry customer names and e-mails. */
+export function pathOnly(url: string | undefined): string {
+  return (url ?? '').split('?')[0] ?? '';
+}
+
+export type LoggedError = {
+  type: string;
+  message: string;
+  stack: string;
+  code?: string;
+  statusCode?: number;
+  status?: number;
+  cause?: LoggedError;
+};
+
+/** Requests are logged as method + path only: no query string, client IP or headers/cookies. */
+export function serializeRequest(req: { method: string; url: string }): { method: string; url: string } {
+  return { method: req.method, url: pathOnly(req.url) };
+}
+
+/**
+ * Keeps only what helps debugging. Other error fields are left out on purpose: an HTTP client
+ * error (axios) carries the request config with the Nuvemshop token and the response body.
+ */
+export function serializeError(error: unknown, depth = 0): LoggedError {
+  if (!(error instanceof Error)) return { type: typeof error, message: String(error), stack: '' };
+  const e = error as Error & { code?: unknown; statusCode?: unknown; response?: { status?: unknown } };
+  const logged: LoggedError = { type: e.name, message: e.message, stack: e.stack ?? '' };
+  if (typeof e.code === 'string') logged.code = e.code;
+  if (typeof e.statusCode === 'number') logged.statusCode = e.statusCode;
+  if (typeof e.response?.status === 'number') logged.status = e.response.status;
+  if (e.cause !== undefined && depth < 3) logged.cause = serializeError(e.cause, depth + 1);
+  return logged;
+}
+
+/** Fastify logger: level from LOG_LEVEL (info by default) with the safe serializers above. */
+export function resolveLoggerOptions(env: NodeJS.ProcessEnv): FastifyLoggerOptions & { level: string } {
+  return {
+    level: env.LOG_LEVEL || 'info',
+    serializers: { req: serializeRequest, err: serializeError },
+  };
 }
 
 /** Global API rate limit. Sensitive routes (login) set stricter limits per route. */

@@ -133,7 +133,8 @@ class NuvemshopService {
       try {
         records = await this.listAll(resource, params);
       } catch (error: any) {
-        console.error(`Error fetching ${resource} from Nuvemshop:`, error.response?.data || error.message);
+        // Status and message only: the response body and request config may hold store data and the token.
+        console.error(`Error fetching ${resource} from Nuvemshop: ${error.response?.status ?? 'no response'} ${error.message}`);
         throw new AppError(`Failed to integrate ${resource} with Nuvemshop`, 502, { cause: error });
       }
 

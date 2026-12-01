@@ -10,15 +10,13 @@ export const websocketManager = {
    */
   add(socket: WebSocket) {
     connections.add(socket);
-    console.log('New WebSocket connection established.');
 
     socket.on('close', () => {
       connections.delete(socket);
-      console.log('WebSocket connection closed.');
     });
 
     socket.on('error', (error) => {
-      console.error('WebSocket error:', error);
+      console.error('WebSocket error:', error.message);
       connections.delete(socket); // Remove on error as well
     });
   },
@@ -34,7 +32,6 @@ export const websocketManager = {
 
     const messageString = typeof message === 'object' ? JSON.stringify(message) : message;
 
-    console.log(`Broadcasting message to ${connections.size} client(s).`);
     for (const connection of connections) {
       // Ensure the connection is still open before trying to send
       if (connection.readyState === 1) { // WebSocket.OPEN

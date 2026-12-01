@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { assertSecureConfig, isProduction, parseAllowedOrigins, resolveHost, resolveRateLimit, resolveTrustProxy, shouldExposeDocs } from "./lib/config.js";
+import { assertSecureConfig, isProduction, parseAllowedOrigins, resolveHost, resolveLoggerOptions, resolveRateLimit, resolveTrustProxy, shouldExposeDocs } from "./lib/config.js";
 import { errorHandler } from "./lib/error-handler.js";
 import { authenticate } from "./lib/authenticate.js";
 import { userService } from "./services/user.service.js";
@@ -39,7 +39,7 @@ declare module "fastify" {
 
 assertSecureConfig(process.env);
 
-const app = Fastify({ logger: true, trustProxy: resolveTrustProxy(process.env) });
+const app = Fastify({ logger: resolveLoggerOptions(process.env), trustProxy: resolveTrustProxy(process.env) });
 
 const allowedOrigins = parseAllowedOrigins(process.env);
 
@@ -146,9 +146,8 @@ const start = async () => {
       websocketManager.add(socket);
     });
 
-    console.log(`🚀 WebSocket server is running`);
     if (shouldExposeDocs(process.env)) {
-      console.log(`📚 Swagger documentation available at http://localhost:${port}/docs`);
+      app.log.info(`Swagger documentation available at http://localhost:${port}/docs`);
     }
   } catch (err) {
     app.log.error(err as Error);
