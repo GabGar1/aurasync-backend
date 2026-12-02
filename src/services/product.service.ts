@@ -4,7 +4,8 @@ import {
   type CreateProductInput,
   type UpdateProductInput,
   type CreateVariantInput,
-  type NuvemshopProductData
+  type NuvemshopProductData,
+  type ProductListFilters
 } from '../repositories/product.repository.js';
 import { ProductSchema, type ProductCreate, type ProductUpdate } from '../schemas/product.schema.js';
 import { websocketManager } from '../lib/websocket.js';
@@ -97,7 +98,7 @@ export class ProductService {
   async getProducts(
     page: number = 1,
     limit: number = 10,
-    filters: { search?: string; category?: string; is_active?: boolean } = {}
+    filters: ProductListFilters = {}
   ): Promise<{ products: ProductWithVariants[]; total: number; page: number; limit: number }> {
     return await productRepository.findAll(page, limit, filters);
   }

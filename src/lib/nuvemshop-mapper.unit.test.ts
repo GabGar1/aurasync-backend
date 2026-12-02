@@ -95,6 +95,22 @@ describe("mapNuvemshopProduct", () => {
     });
   });
 
+  it("names each variant after its option values (e.g. Prata, Dourado)", () => {
+    const product = mapNuvemshopProduct({
+      id: 56,
+      name: { pt: "Conjunto Ametista" },
+      published: true,
+      variants: [
+        { id: 1, price: "207.70", values: [{ pt: "Prata" }] },
+        { id: 2, price: "207.70", values: [{ pt: "Dourado" }, { pt: "P" }] },
+        { id: 3, price: "10", values: [] },
+      ],
+    });
+    assert.strictEqual(product.variants[0]!.name, "Prata");
+    assert.strictEqual(product.variants[1]!.name, "Dourado / P");
+    assert.strictEqual(product.variants[2]!.name, undefined);
+  });
+
   it("uses safe defaults for a product without name or category", () => {
     const product = mapNuvemshopProduct({ id: 1, name: {}, published: false, variants: [] });
     assert.strictEqual(product.name, "Produto sem nome");
