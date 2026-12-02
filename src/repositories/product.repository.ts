@@ -1,6 +1,16 @@
 import { db } from '../lib/db.js';
 import type { Knex } from 'knex';
 
+export type ProductSort = 'stock_desc' | 'stock_asc';
+
+export interface ProductListFilters {
+  search?: string;
+  category?: string;
+  is_active?: boolean;
+  /** Without it the list keeps active products first, newest first. */
+  sort?: ProductSort;
+}
+
 export interface Product {
   id: string;
   nuvemshop_id: string | null;
@@ -291,11 +301,7 @@ export class ProductRepository {
   async findAll(
       page: number = 1,
       limit: number = 10,
-      filters: {
-        search?: string;
-        category?: string;
-        is_active?: boolean;
-      } = {}
+      filters: ProductListFilters = {}
   ): Promise<{ products: ProductWithVariants[]; total: number; page: number; limit: number }> {
 
     let query = db(this.productsTable).whereNull('deleted_at');
@@ -333,10 +339,23 @@ export class ProductRepository {
     const total = Number(totalResult?.count || 0);
 
     const offset = (page - 1) * limit;
-    const baseProducts = await query
-        .clone()
-        .orderBy('is_active', 'desc')
-        .orderBy('created_at', 'desc')
+    let pageQuery = query.clone().select('products.*');
+    if (filters.sort) {
+      // Total stock of the live variants, ordered in SQL so the order holds across pages.
+      const stockTotals = db(this.variantsTable)
+          .select('product_id')
+          .sum({ total_stock: 'stock_quantity' })
+          .whereNull('deleted_at')
+          .groupBy('product_id')
+          .as('stock_totals');
+      pageQuery = pageQuery
+          .leftJoin(stockTotals, 'stock_totals.product_id', 'products.id')
+          .orderByRaw(`COALESCE(stock_totals.total_stock, 0) ${filters.sort === 'stock_asc' ? 'ASC' : 'DESC'}`);
+    }
+    const baseProducts = await pageQuery
+        .orderBy('products.is_active', 'desc')
+        .orderBy('products.created_at', 'desc')
+        .orderBy('products.id', 'asc')
         .limit(limit)
         .offset(offset);
 

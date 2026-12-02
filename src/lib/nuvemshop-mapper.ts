@@ -96,6 +96,11 @@ export function mapNuvemshopProduct(raw: any): NuvemshopProductData {
         cost_price: toNumber(v.cost),
         has_promotional_price: v.has_promotional_price ?? false,
       };
+      // Nuvemshop has no variant name: it is the chosen option values (e.g. "Prata", "Dourado / P").
+      const optionValues = (Array.isArray(v.values) ? v.values : [])
+        .map((value: any) => (typeof value?.pt === 'string' ? value.pt.trim() : ''))
+        .filter(Boolean);
+      if (optionValues.length > 0) variant.name = optionValues.join(' / ');
       for (const key of ['weight', 'height', 'width', 'depth'] as const) {
         const value = optionalNumber(v[key]);
         if (value !== undefined) variant[key] = value;

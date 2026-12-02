@@ -6,6 +6,7 @@ import { ProductSchema } from '../schemas/product.schema.js';
 import { z } from "zod";
 import { csrfProtection } from "../middlewares/csrf.middleware.js";
 import { clampLimit, clampPage } from "../lib/config.js";
+import type { ProductListFilters } from "../repositories/product.repository.js";
 
 export const productRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.addHook('preHandler', csrfProtection());
@@ -39,16 +40,18 @@ export const productRoutes: FastifyPluginAsyncZod = async (fastify) => {
         search: z.string().optional(),
         category: z.string().optional(),
         is_active: z.string().optional(),
+        sort: z.enum(['stock_desc', 'stock_asc']).optional(),
       }),
     },
   }, async (request, reply) => {
-    const { page, limit, search, category, is_active } = request.query;
+    const { page, limit, search, category, is_active, sort } = request.query;
 
-    const filters: { search?: string; category?: string; is_active?: boolean } = {};
+    const filters: ProductListFilters = {};
 
     if (search !== undefined) filters.search = search;
     if (category !== undefined) filters.category = category;
     if (is_active !== undefined) filters.is_active = is_active === 'true';
+    if (sort !== undefined) filters.sort = sort;
 
     const result = await productService.getProducts(
       clampPage(page),

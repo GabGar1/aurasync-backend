@@ -227,6 +227,50 @@ describe("ProductService Integration Tests", () => {
     });
   });
 
+  describe("5. Stock ordering", () => {
+    const category = "StockSortTest";
+    // Total stock per product is the sum of its variants: 10, 7, 3 and 0.
+    const stocks: Record<string, number[]> = { "stock-a": [1, 2], "stock-b": [10], "stock-c": [0], "stock-d": [4, 3] };
+
+    before(async () => {
+      for (const [slug, quantities] of Object.entries(stocks)) {
+        testSlugs.push(slug);
+        await productService.createProduct({
+          slug,
+          name: slug,
+          category,
+          is_active: true,
+          variants: quantities.map((stock_quantity, i) => ({ sku: `${slug}-${i}`, price: 10, stock_quantity })),
+        });
+      }
+    });
+
+    async function namesAcrossPages(sort: "stock_desc" | "stock_asc") {
+      const names: string[] = [];
+      for (const page of [1, 2]) {
+        const result = await productService.getProducts(page, 2, { category, sort });
+        names.push(...result.products.map((p) => p.name));
+      }
+      return names;
+    }
+
+    it("orders by total stock from highest to lowest across every page", async () => {
+      assert.deepStrictEqual(await namesAcrossPages("stock_desc"), ["stock-b", "stock-d", "stock-a", "stock-c"]);
+    });
+
+    it("orders by total stock from lowest to highest across every page", async () => {
+      assert.deepStrictEqual(await namesAcrossPages("stock_asc"), ["stock-c", "stock-a", "stock-d", "stock-b"]);
+    });
+
+    it("ignores deleted variants in the total", async () => {
+      const product = await productService.getProductBySlug("stock-b");
+      await db("product_variants").where({ product_id: product!.id }).update({ deleted_at: new Date() });
+      const result = await productService.getProducts(1, 1, { category, sort: "stock_desc" });
+      assert.strictEqual(result.products[0]!.name, "stock-d");
+      await db("product_variants").where({ product_id: product!.id }).update({ deleted_at: null });
+    });
+  });
+
   describe("Nuvemshop Product Upsert Enrichment", () => {
     it("should store variant dimensions from Nuvemshop payload", async () => {
       const nuvemshopData = {
